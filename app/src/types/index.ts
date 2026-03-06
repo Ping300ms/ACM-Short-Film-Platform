@@ -17,3 +17,19 @@ export interface NewFilm {
   director: string;
   year: number | null;
 }
+
+export interface Festival {
+  id: string;
+  name: string;
+  tagline: string | null;
+  description: string | null;
+  accent_color: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface FestivalFilm {
+  festival_id: string;
+  film_id: string;
+  order_index: number;
+}

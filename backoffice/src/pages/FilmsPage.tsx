@@ -3,7 +3,10 @@ import { supabase } from '../lib/supabaseClient';
 import { type Film } from '../types';
 import { FilmForm } from '../components/FilmForm';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Pagination } from '../components/Pagination';
 import { getYouTubeThumbnail } from '../utils/youtube';
+
+const PAGE_SIZE = 20;
 
 export function FilmsPage() {
   const [films, setFilms] = useState<Film[]>([]);
@@ -14,19 +17,32 @@ export function FilmsPage() {
   const [deleteFilm, setDeleteFilm] = useState<Film | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const fetchFilms = async () => {
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+
+  useEffect(() => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('films')
-      .select('*')
-      .order('created_at', { ascending: false });
-    setLoading(false);
-    if (error) setError(error.message);
-    else setFilms(data ?? []);
-  };
+    void (async () => {
+      let query = supabase
+        .from('films')
+        .select('*', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
 
-  useEffect(() => { void fetchFilms(); }, []);
+      if (search) query = query.or(`title.ilike.%${search}%,director.ilike.%${search}%`);
+
+      const { data, error: fetchError, count } = await query;
+      setLoading(false);
+      if (fetchError) setError(fetchError.message);
+      else { setFilms(data ?? []); setTotalCount(count ?? 0); }
+    })();
+  }, [page, search, refreshKey]);
+
+  const handleSearch = (q: string) => { setSearch(q); setPage(0); };
+  const handleSaved = () => { setPage(0); setRefreshKey((k) => k + 1); };
 
   const handleDelete = async () => {
     if (!deleteFilm) return;
@@ -34,22 +50,15 @@ export function FilmsPage() {
     await supabase.from('films').delete().eq('id', deleteFilm.id);
     setDeleting(false);
     setDeleteFilm(null);
-    void fetchFilms();
+    setRefreshKey((k) => k + 1);
   };
-
-  const filtered = search
-    ? films.filter((f) =>
-        f.title.toLowerCase().includes(search.toLowerCase()) ||
-        (f.director ?? '').toLowerCase().includes(search.toLowerCase())
-      )
-    : films;
 
   return (
     <div className="page">
       <div className="page-header">
         <div>
           <h2 className="page-title">Films</h2>
-          <p className="page-sub">{films.length} film{films.length !== 1 ? 's' : ''} dans le catalogue</p>
+          <p className="page-sub">{totalCount} film{totalCount !== 1 ? 's' : ''} dans le catalogue</p>
         </div>
         <button
           className="btn btn--primary"
@@ -64,7 +73,7 @@ export function FilmsPage() {
         type="search"
         placeholder="Rechercher un titre ou réalisateur…"
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => handleSearch(e.target.value)}
       />
 
       {loading && <p className="status-msg">Chargement…</p>}
@@ -84,7 +93,7 @@ export function FilmsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((film) => (
+              {films.map((film) => (
                 <tr key={film.id}>
                   <td>
                     <img
@@ -121,7 +130,7 @@ export function FilmsPage() {
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && (
+              {films.length === 0 && (
                 <tr>
                   <td colSpan={6} className="td-empty">Aucun film trouvé.</td>
                 </tr>
@@ -131,11 +140,19 @@ export function FilmsPage() {
         </div>
       )}
 
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        pageSize={PAGE_SIZE}
+        onChange={setPage}
+      />
+
       {showForm && (
         <FilmForm
           film={editFilm}
           onClose={() => setShowForm(false)}
-          onSaved={fetchFilms}
+          onSaved={handleSaved}
         />
       )}
       {deleteFilm && (

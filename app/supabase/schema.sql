@@ -33,15 +33,17 @@ create policy "Authenticated users can delete"
   using (true);
 
 -- ─── Festivals ────────────────────────────────────────────────────────────────
+-- Festivals are Steam-style curated events/collections, not real-world events.
+-- They appear as featured banners on the app homepage and have a dedicated page.
 
 create table if not exists festivals (
-  id          uuid primary key default gen_random_uuid(),
-  name        text not null,
-  description text,
-  start_date  date,
-  end_date    date,
-  location    text,
-  created_at  timestamptz not null default now()
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null,
+  tagline      text,
+  description  text,
+  accent_color text not null default '#d4a84b',
+  is_active    boolean not null default false,
+  created_at   timestamptz not null default now()
 );
 
 alter table festivals enable row level security;

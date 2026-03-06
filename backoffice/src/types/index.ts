@@ -12,10 +12,10 @@ export interface Film {
 export interface Festival {
   id: string;
   name: string;
+  tagline: string | null;
   description: string | null;
-  start_date: string | null;
-  end_date: string | null;
-  location: string | null;
+  accent_color: string;
+  is_active: boolean;
   created_at: string;
 }
 
